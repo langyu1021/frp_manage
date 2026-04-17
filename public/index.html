@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FRP 管理控制台</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-alt: #f5f5f5;
+      --border: #e0e0e0;
+      --border-hover: #bbb;
+      --text: #1a1a1a;
+      --text-2: #555;
+      --text-3: #999;
+      --accent: #1a3a5c;
+      --accent-hover: #12304d;
+      --accent-bg: rgba(26,58,92,0.05);
+      --green: #16803c;
+      --green-bg: rgba(22,128,60,0.06);
+      --red: #b91c1c;
+      --red-bg: rgba(185,28,28,0.05);
+      --mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+    }
+
+    body[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0a0a0a;
+      --surface: #141414;
+      --surface-alt: #1a1a1a;
+      --border: #262626;
+      --border-hover: #404040;
+      --text: #e5e5e5;
+      --text-2: #a3a3a3;
+      --text-3: #525252;
+      --accent: #6ba3d6;
+      --accent-hover: #85b8e6;
+      --accent-bg: rgba(107,163,214,0.08);
+      --green: #4ade80;
+      --green-bg: rgba(74,222,128,0.08);
+      --red: #f87171;
+      --red-bg: rgba(248,113,113,0.06);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.5 'Space Grotesk', -apple-system, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.01em;
+    }
+
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 1.5px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* ── Layout ── */
+    .shell {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 24px 24px 48px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    /* ── Typography ── */
+    .section-title, .page-title, .login-title {
+      margin: 0;
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .page-title { font-size: 20px; }
+    .section-title { font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); }
+    .login-title { font-size: 24px; }
+
+    .muted { color: var(--text-2); }
+
+    /* ── Badge ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-2);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .status-badge.running {
+      color: var(--green);
+      background: var(--green-bg);
+      border-color: transparent;
+    }
+    .status-badge.running::before {
+      content: '';
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .status-badge.stopped {
+      color: var(--red);
+      background: var(--red-bg);
+      border-color: transparent;
+    }
+    .status-badge.stopped::before {
+      content: '';
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--red);
+      opacity: 0.5;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 500;
+      font-size: 13px;
+      transition: border-color 120ms, background 120ms;
+    }
+    .btn:hover { border-color: var(--border-hover); }
+    .btn:active { background: var(--surface-alt); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    .btn-soft {
+      background: var(--accent-bg);
+      color: var(--accent);
+      border-color: transparent;
+    }
+    .btn-soft:hover { background: rgba(26,58,92,0.1); }
+
+    .btn-danger {
+      background: var(--red-bg);
+      color: var(--red);
+      border-color: transparent;
+    }
+    .btn-danger:hover { background: rgba(185,28,28,0.1); }
+
+    .btn-start {
+      background: var(--green);
+      color: #fff;
+      border-color: var(--green);
+      font-weight: 600;
+    }
+    .btn-start:hover { background: #138a3e; border-color: #138a3e; }
+
+    .btn-stop {
+      background: var(--red);
+      color: #fff;
+      border-color: var(--red);
+      font-weight: 600;
+    }
+    .btn-stop:hover { background: #991b1b; border-color: #991b1b; }
+
+    body[data-theme="dark"] .btn-start:hover { background: #22c55e; border-color: #22c55e; }
+    body[data-theme="dark"] .btn-stop:hover { background: #ef4444; border-color: #ef4444; }
+
+    .icon-btn {
+      width: 36px;
+      min-width: 36px;
+      padding: 0;
+      display: inline-grid;
+      place-items: center;
+    }
+
+    .icon-btn svg, .icon svg, .row-action svg {
+      width: 15px; height: 15px;
+      stroke: currentColor;
+    }
+
+    /* ── Login ── */
+    .login-layout {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: var(--bg);
+    }
+
+    .login-card {
+      width: min(400px, 100%);
+      padding: 32px;
+    }
+
+    .login-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .login-summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 16px 0 24px;
+    }
+
+    .mini-stat {
+      padding: 14px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+    .mini-stat strong {
+      display: block;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--accent);
+      font-family: var(--mono);
+      letter-spacing: -0.02em;
+    }
+
+    .field {
+      display: grid;
+      gap: 4px;
+      margin-bottom: 14px;
+    }
+    .field label {
+      color: var(--text-2);
+      font-size: 12px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .field input, .field select {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      transition: border-color 120ms;
+    }
+    .field input:focus, .field select:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    .error-text {
+      min-height: 18px;
+      color: var(--red);
+      margin: 0 0 6px;
+      font-size: 12px;
+    }
+
+    .login-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* ── App Shell ── */
+    .app-shell { display: none; }
+    .app-shell.show { display: block; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-bottom: 2px solid var(--accent);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .topbar-actions, .quick-actions, .row-actions, .modal-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* ── Hero ── */
+    .hero-card {
+      padding: 20px;
+      margin-bottom: 12px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0,1.2fr) minmax(260px,0.9fr) minmax(260px,0.9fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .status-panel {
+      padding: 16px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+    .status-panel:hover { border-color: var(--border-hover); }
+
+    .status-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .path-box {
+      margin-top: 10px;
+      padding: 8px 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      font-size: 12px;
+      font-family: var(--mono);
+      word-break: break-all;
+    }
+
+    /* ── Metrics ── */
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .metric-card {
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .metric-card .muted {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .metric-card strong {
+      display: block;
+      margin-top: 6px;
+      font-size: 28px;
+      font-weight: 700;
+      font-family: var(--mono);
+      letter-spacing: -0.03em;
+      color: var(--accent);
+    }
+
+    /* ── Proxy List ── */
+    .list-card { padding: 20px; }
+
+    .list-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .proxy-list { display: grid; gap: 1px; background: var(--border); }
+
+    .proxy-row {
+      display: grid;
+      grid-template-columns: 48px minmax(0,1fr) minmax(260px,340px) 88px;
+      gap: 12px;
+      align-items: center;
+      padding: 14px;
+      background: var(--surface);
+      transition: background 100ms;
+    }
+    .proxy-row:hover { background: var(--surface-alt); }
+
+    .proxy-index {
+      font-size: 18px;
+      font-weight: 700;
+      font-family: var(--mono);
+      color: var(--text-3);
+      text-align: center;
+    }
+
+    .proxy-main { min-width: 0; }
+
+    .proxy-name {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0 0 6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .proxy-meta {
+      display: flex;
+      gap: 4px 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      color: var(--text-2);
+      font-size: 12px;
+    }
+
+    .proxy-addresses { display: grid; gap: 4px; }
+
+    .address-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+    .address-item strong {
+      display: block;
+      font-size: 10px;
+      color: var(--text-3);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .address-item span:last-child, .address-text {
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      word-break: break-all;
+    }
+
+    .row-actions { justify-content: flex-end; }
+
+    .row-action {
+      width: 32px; min-width: 32px; height: 32px;
+      display: inline-grid;
+      place-items: center;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      transition: border-color 100ms;
+    }
+    .row-action:hover { border-color: var(--border-hover); }
+
+    .row-action[data-kind="delete"] {
+      color: var(--red);
+      background: var(--red-bg);
+      border-color: transparent;
+    }
+    .row-action[data-kind="delete"]:hover { background: rgba(185,28,28,0.1); }
+
+    .empty-state {
+      padding: 32px 20px;
+      border: 1px dashed var(--border-hover);
+      text-align: center;
+      color: var(--text-2);
+      background: var(--surface-alt);
+    }
+
+    /* ── Modal ── */
+    .modal-wrap {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(0,0,0,0.25);
+      z-index: 50;
+      opacity: 0;
+    }
+    body[data-theme="dark"] .modal-wrap { background: rgba(0,0,0,0.6); }
+
+    .modal-wrap.show {
+      display: flex;
+      animation: fade-in 150ms ease forwards;
+    }
+    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+    .modal-wrap.show .modal-card {
+      animation: slide-up 200ms ease forwards;
+    }
+    @keyframes slide-up {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-card {
+      width: min(500px, 100%);
+      padding: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .modal-grid { display: grid; gap: 12px; margin-top: 16px; }
+    .modal-grid.two-col { grid-template-columns: 1fr 1fr; }
+
+    .checkbox-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    /* ── Toast ── */
+    .toast-wrap {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: grid;
+      gap: 6px;
+      z-index: 80;
+      pointer-events: none;
+    }
+
+    .toast {
+      min-width: 280px;
+      max-width: min(400px, calc(100vw - 32px));
+      padding: 16px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+      text-align: center;
+      pointer-events: auto;
+      animation: toast-in 200ms ease forwards;
+    }
+    .toast::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--toast-accent, var(--accent));
+    }
+    @keyframes toast-in {
+      from { opacity: 0; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .toast-title { margin: 0; font-weight: 600; font-size: 13px; }
+    .toast-text { margin: 2px 0 0; color: var(--text-2); font-size: 12px; }
+
+    /* ── Responsive ── */
+    @media (max-width: 980px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .metric-grid { grid-template-columns: 1fr 1fr; }
+      .proxy-row { grid-template-columns: 40px 1fr; }
+      .proxy-addresses, .row-actions { grid-column: 2; }
+      .row-actions { justify-content: flex-start; }
+    }
+
+    @media (max-width: 720px) {
+      .shell { padding: 12px 12px 32px; }
+      .topbar { position: static; flex-direction: column; align-items: stretch; }
+      .topbar, .hero-grid, .metric-grid, .modal-grid.two-col { grid-template-columns: 1fr; display: grid; }
+      .topbar-actions, .quick-actions, .login-actions, .modal-actions { width: 100%; }
+      .topbar-actions > *, .quick-actions > *, .login-actions > *, .modal-actions > * { width: 100%; }
+      .proxy-row { grid-template-columns: 1fr; }
+      .proxy-index, .row-actions, .proxy-addresses { grid-column: auto; }
+      .proxy-index { text-align: left; }
+      .row-actions { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="loginView" class="login-layout">
+      <div class="login-card card">
+        <div class="login-head">
+          <div>
+            <div class="badge">FRP 管理</div>
+            <h1 class="login-title" style="margin-top: 14px;">登录控制台</h1>
+          </div>
+          <button id="btnThemeLogin" class="btn icon-btn" type="button" aria-label="切换主题">
+            <span class="icon" id="themeIconLogin"></span>
+          </button>
+        </div>
+
+        <div class="login-summary">
+          <div class="mini-stat">
+            <strong id="loginEnabledCount">--</strong>
+            <span class="muted">已启用代理</span>
+          </div>
+          <div class="mini-stat">
+            <strong id="loginRemoteRange">--</strong>
+            <span class="muted">端口池范围</span>
+          </div>
+        </div>
+
+        <form id="loginForm">
+          <div class="field">
+            <label for="loginUser">账号</label>
+            <input id="loginUser" type="text" autocomplete="username" placeholder="请输入管理员账号" />
+          </div>
+          <div class="field">
+            <label for="loginPwd">密码</label>
+            <input id="loginPwd" type="password" autocomplete="current-password" placeholder="请输入密码" />
+          </div>
+          <p id="loginErr" class="error-text" role="alert" aria-live="polite"></p>
+          <div class="login-actions">
+            <button id="btnLogin" class="btn btn-primary" type="submit">进入控制台</button>
+            <button id="btnPrefill" class="btn" type="button">清空输入</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section id="appView" class="shell app-shell">
+      <div class="topbar">
+        <div>
+          <div class="badge">FRP 管理控制台</div>
+          <h1 class="page-title" style="margin-top: 12px;">FRP 控制台</h1>
+        </div>
+        <div class="topbar-actions">
+          <button id="btnThemeApp" class="btn icon-btn" type="button" aria-label="切换主题">
+            <span class="icon" id="themeIconApp"></span>
+          </button>
+          <button id="btnLogout" class="btn btn-danger" type="button">退出登录</button>
+        </div>
+      </div>
+
+      <section class="hero-card card">
+        <div class="hero-grid">
+          <div>
+            <h2 class="section-title">常用操作</h2>
+            <div class="quick-actions" style="margin-top: 16px;">
+              <button id="btnRefresh" class="btn" type="button">刷新数据</button>
+              <button id="btnAddProxy" class="btn btn-soft" type="button">新增代理</button>
+              <button id="btnSysConfig" class="btn" type="button">系统配置</button>
+            </div>
+          </div>
+
+          <aside class="status-panel">
+            <div class="status-line">
+              <div>
+                <strong style="display:block; font-size:18px;">国内 frpc</strong>
+                <span class="muted" style="font-size:13px;">182.92.140.15</span>
+              </div>
+              <div id="frpcStatus" class="badge status-badge stopped">
+                <span id="frpcStatusText">未运行</span>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:12px;">
+              <button id="btnStartStop" class="btn btn-start" type="button" style="flex:1;">启动国内</button>
+              <button id="btnRestart" class="btn" type="button">重启</button>
+            </div>
+          </aside>
+
+          <aside class="status-panel">
+            <div class="status-line">
+              <div>
+                <strong style="display:block; font-size:18px;">国外 frpc</strong>
+                <span class="muted" style="font-size:13px;">43.133.77.73</span>
+              </div>
+              <div id="overseasStatus" class="badge status-badge stopped">
+                <span id="overseasStatusText">未运行</span>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:12px;">
+              <button id="btnOverseasStartStop" class="btn btn-start" type="button" style="flex:1;">启动国外</button>
+              <button id="btnOverseasRestart" class="btn" type="button">重启</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="metric-grid">
+        <div class="metric-card">
+          <span class="muted">代理总数</span>
+          <strong id="metricTotal">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="muted">已启用</span>
+          <strong id="metricEnabled">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="muted">端口池已分配</span>
+          <strong id="metricAllocated">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="muted">外网映射可见</span>
+          <strong id="metricRemoteVisible">0</strong>
+        </div>
+      </section>
+
+      <section class="list-card card">
+        <div class="list-head">
+          <div>
+            <h2 class="section-title">代理清单</h2>
+          </div>
+          <div class="badge">本地地址 + 外网地址</div>
+        </div>
+        <div id="proxyList" class="proxy-list"></div>
+      </section>
+    </section>
+  </main>
+
+  <div id="modalProxy" class="modal-wrap" role="dialog" aria-modal="true" aria-labelledby="modalProxyTitle">
+    <div class="modal-card">
+      <h3 id="modalProxyTitle" class="section-title">新增代理</h3>
+      <input id="inpProxyId" type="hidden" />
+      <div class="modal-grid two-col">
+        <div class="field">
+          <label for="inpName">名称</label>
+          <input id="inpName" placeholder="如 web / ssh / dashboard" />
+        </div>
+        <div class="field">
+          <label for="inpServer">目标服务器</label>
+          <select id="inpServer">
+            <option value="domestic">国内 (182.92.140.15)</option>
+            <option value="overseas">国外</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="inpType">类型</label>
+          <select id="inpType">
+            <option value="tcp">tcp</option>
+            <option value="udp">udp</option>
+            <option value="http">http</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="inpLocalPort">本地端口</label>
+          <input id="inpLocalPort" type="number" inputmode="numeric" placeholder="8080" />
+        </div>
+        <div class="field">
+          <label for="inpRemotePort">远程端口</label>
+          <input id="inpRemotePort" type="number" inputmode="numeric" placeholder="留空自动分配" />
+        </div>
+      </div>
+      <div class="modal-grid">
+        <label class="checkbox-row" for="inpEnabled">
+          <span>
+            <strong style="display:block;">启动时参与配置</strong>
+          </span>
+          <input id="inpEnabled" type="checkbox" checked />
+        </label>
+      </div>
+      <div class="modal-actions" style="margin-top: 18px;">
+        <button id="btnModalSave" class="btn btn-primary" type="button">保存代理</button>
+        <button id="btnModalCancel" class="btn" type="button">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalCommon" class="modal-wrap" role="dialog" aria-modal="true" aria-labelledby="modalCommonTitle">
+    <div class="modal-card">
+      <h3 id="modalCommonTitle" class="section-title">系统配置</h3>
+      <div style="display:flex; gap:0; margin-top:16px; border-bottom:2px solid var(--border);">
+        <button id="tabDomestic" class="btn" type="button" style="border:none; min-height:36px; font-weight:700; background:var(--accent-bg); color:var(--accent); position:relative;">
+          🇨🇳 国内服务器
+          <span style="position:absolute; bottom:-2px; left:0; right:0; height:2px; background:var(--accent);"></span>
+        </button>
+        <button id="tabOverseas" class="btn" type="button" style="border:none; min-height:36px; font-weight:700; background:transparent; color:var(--text-2);">
+          🌏 国外服务器
+        </button>
+      </div>
+
+      <div id="panelDomestic">
+        <div class="modal-grid two-col">
+          <div class="field">
+            <label for="inpServerAddr">服务端地址</label>
+            <input id="inpServerAddr" placeholder="47.104.8.158" />
+          </div>
+          <div class="field">
+            <label for="inpServerPort">服务端端口</label>
+            <input id="inpServerPort" type="number" inputmode="numeric" placeholder="7000" />
+          </div>
+          <div class="field">
+            <label for="inpAuthType">认证方式</label>
+            <select id="inpAuthType">
+              <option value="token">token</option>
+              <option value="user">user</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inpToken">Token</label>
+            <input id="inpToken" type="text" placeholder="请输入 token" />
+          </div>
+        </div>
+      </div>
+
+      <div id="panelOverseas" style="display:none;">
+        <div class="modal-grid two-col">
+          <div class="field">
+            <label for="inpOverseasAddr">服务端地址</label>
+            <input id="inpOverseasAddr" placeholder="43.133.77.73" />
+          </div>
+          <div class="field">
+            <label for="inpOverseasPort">服务端端口</label>
+            <input id="inpOverseasPort" type="number" inputmode="numeric" placeholder="7000" />
+          </div>
+          <div class="field">
+            <label for="inpOverseasAuthType">认证方式</label>
+            <select id="inpOverseasAuthType">
+              <option value="token">token</option>
+              <option value="user">user</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inpOverseasToken">Token</label>
+            <input id="inpOverseasToken" type="text" placeholder="请输入 token" />
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions" style="margin-top: 18px;">
+        <button id="btnCommonSave" class="btn btn-primary" type="button">保存配置</button>
+        <button id="btnCommonCancel" class="btn" type="button">取消</button>
+      </div>
+    </div>
+  </div>
+  <div id="toastWrap" class="toast-wrap" aria-live="polite" aria-atomic="true"></div>
+  <script>
+    const API = "";
+    const TOKEN_KEY = "frp_manager_token";
+    const THEME_KEY = "frp_manager_theme";
+    const state = {
+      common: null,
+      overseasCommon: null,
+      proxies: [],
+      status: { running: false, configPath: null },
+      overseasStatus: { running: false, configPath: null },
+      portPool: null,
+      theme: localStorage.getItem(THEME_KEY) || "light",
+      activeConfigTab: "domestic",
+    };
+
+    const icons = {
+      sun: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="M4.93 4.93l1.41 1.41"></path><path d="M17.66 17.66l1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="M4.93 19.07l1.41-1.41"></path><path d="M17.66 6.34l1.41-1.41"></path></svg>',
+      moon: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path></svg>',
+      copy: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
+      edit: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>',
+      trash: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path></svg>'
+    };
+
+    function el(id) { return document.getElementById(id); }
+    function getToken() { return localStorage.getItem(TOKEN_KEY); }
+    function setToken(token) { token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY); }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function renderThemeIcons() {
+      const icon = state.theme === "light" ? icons.moon : icons.sun;
+      el("themeIconLogin").innerHTML = icon;
+      el("themeIconApp").innerHTML = icon;
+      document.body.dataset.theme = state.theme;
+      localStorage.setItem(THEME_KEY, state.theme);
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === "light" ? "dark" : "light";
+      renderThemeIcons();
+    }
+
+    function showToast(title, text, kind = "info") {
+      const item = document.createElement("div");
+      item.className = "toast";
+      item.innerHTML = `<p class="toast-title">${escapeHtml(title)}</p><p class="toast-text">${escapeHtml(text)}</p>`;
+      if (kind === "error") item.style.setProperty('--toast-accent', 'var(--red)');
+      if (kind === "success") item.style.setProperty('--toast-accent', 'var(--green)');
+      item.style.borderColor = kind === "error" ? "rgba(185, 28, 28, 0.15)" : kind === "success" ? "rgba(22, 128, 60, 0.15)" : "var(--border)";
+      el("toastWrap").appendChild(item);
+      window.setTimeout(() => item.remove(), 2400);
+    }
+
+    async function api(method, path, body) {
+      const headers = { "Content-Type": "application/json" };
+      const token = getToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const response = await fetch(`${API}${path}`, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+      const text = await response.text();
+      const data = text ? JSON.parse(text) : undefined;
+      if (response.status === 401) {
+        setToken(null);
+        showLogin();
+        throw new Error("未登录或登录已过期");
+      }
+      if (!response.ok) throw new Error(data?.error || response.statusText);
+      return data;
+    }
+
+    function setBusy(button, text, callback) {
+      return async () => {
+        button.disabled = true;
+        button.textContent = text;
+        try {
+          await callback();
+        } finally {
+          button.disabled = false;
+        }
+      };
+    }
+
+    function showLogin() {
+      el("loginView").style.display = "grid";
+      el("appView").classList.remove("show");
+    }
+
+    function showApp() {
+      el("loginView").style.display = "none";
+      el("appView").classList.add("show");
+      refresh();
+    }
+
+    function openModal(id) { el(id).classList.add("show"); }
+    function closeModal(id) { el(id).classList.remove("show"); }
+
+    function updateLoginSnapshot() {
+      const enabled = state.proxies.filter((item) => item.enabled).length;
+      const ranges = state.portPool?.ranges || [];
+      el("loginEnabledCount").textContent = String(enabled).padStart(2, "0");
+      el("loginRemoteRange").textContent = ranges.length ? ranges.map((item) => `${item.start}-${item.end}`).join(", ") : "未配置";
+    }
+
+    function updateStatusCard() {
+      const badge = el("frpcStatus");
+      badge.className = `badge status-badge ${state.status.running ? "running" : "stopped"}`;
+      el("frpcStatusText").textContent = state.status.running ? "运行中" : "未运行";
+      const btnStart = el("btnStartStop");
+      btnStart.textContent = state.status.running ? "停止国内" : "启动国内";
+      btnStart.className = `btn ${state.status.running ? "btn-stop" : "btn-start"}`;
+
+      const kBadge = el("overseasStatus");
+      kBadge.className = `badge status-badge ${state.overseasStatus.running ? "running" : "stopped"}`;
+      el("overseasStatusText").textContent = state.overseasStatus.running ? "运行中" : "未运行";
+      const btnOverseas = el("btnOverseasStartStop");
+      btnOverseas.textContent = state.overseasStatus.running ? "停止国外" : "启动国外";
+      btnOverseas.className = `btn ${state.overseasStatus.running ? "btn-stop" : "btn-start"}`;
+    }
+
+    function updateMetrics() {
+      const enabled = state.proxies.filter((item) => item.enabled).length;
+      const allocated = state.portPool?.allocated?.length || 0;
+      const visible = state.proxies.filter((item) => item.remote_port != null).length;
+      el("metricTotal").textContent = String(state.proxies.length);
+      el("metricEnabled").textContent = String(enabled);
+      el("metricAllocated").textContent = String(allocated);
+      el("metricRemoteVisible").textContent = String(visible);
+    }
+
+    function externalAddress(proxy) {
+      const serverAddr = (proxy.server === "overseas")
+        ? "43.133.77.73"
+        : (state.common?.server_addr || "");
+      if (!serverAddr || proxy.remote_port == null) return "";
+      return `http://${serverAddr}:${proxy.remote_port}`;
+    }
+
+    function renderProxyList() {
+      const container = el("proxyList");
+      const proxies = [...state.proxies].sort((a, b) => (a.enabled === b.enabled ? a.name.localeCompare(b.name, "zh-CN") : a.enabled ? -1 : 1));
+      if (!proxies.length) {
+        container.innerHTML = `<div class="empty-state"><p style="margin:0 0 12px;">还没有代理规则，先新增一条即可开始使用。</p><button id="btnEmptyAdd" class="btn btn-primary" type="button">新增代理</button></div>`;
+        el("btnEmptyAdd").onclick = () => {
+          resetProxyForm();
+          openModal("modalProxy");
+        };
+        return;
+      }
+
+      container.innerHTML = proxies.map((proxy, index) => {
+        const local = `${proxy.local_ip}:${proxy.local_port}`;
+        const remote = externalAddress(proxy);
+        return `
+          <article class="proxy-row">
+            <div class="proxy-index">${String(index + 1).padStart(2, "0")}</div>
+            <div class="proxy-main">
+              <p class="proxy-name">${escapeHtml(proxy.name)}</p>
+              <div class="proxy-meta">
+                <button class="badge status-badge ${proxy.enabled ? "running" : "stopped"}" type="button" data-toggle-id="${escapeHtml(proxy.id)}" data-enabled="${proxy.enabled}">
+                  ${proxy.enabled ? "已启用" : "待命中"}
+                </button>
+                <span class="badge">${escapeHtml(proxy.type || "tcp")}</span>
+                <span class="badge" style="${proxy.server === 'overseas' ? 'background:var(--accent-bg);color:var(--accent);' : ''}">${proxy.server === "overseas" ? "国外" : "国内"}</span>
+                <span>本地端口 ${escapeHtml(proxy.local_port)}</span>
+                <span>远程端口 ${proxy.remote_port == null ? "自动分配" : escapeHtml(proxy.remote_port)}</span>
+              </div>
+            </div>
+            <div class="proxy-addresses">
+              <div class="address-item">
+                <div>
+                  <strong>本地地址</strong>
+                  <span class="address-text">${escapeHtml(local)}</span>
+                </div>
+                <button class="btn icon-btn" type="button" data-copy="${escapeHtml(local)}" aria-label="复制本地地址">${icons.copy}</button>
+              </div>
+              ${remote ? `<div class="address-item"><div><strong>外网地址</strong><span class="address-text">${escapeHtml(remote)}</span></div><button class="btn icon-btn" type="button" data-copy="${escapeHtml(remote)}" aria-label="复制外网地址">${icons.copy}</button></div>` : ""}
+            </div>
+            <div class="row-actions">
+              <button class="row-action" type="button" data-edit-id="${escapeHtml(proxy.id)}" aria-label="编辑代理">${icons.edit}</button>
+              <button class="row-action" data-kind="delete" type="button" data-del-id="${escapeHtml(proxy.id)}" aria-label="删除代理">${icons.trash}</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function resetProxyForm() {
+      el("modalProxyTitle").textContent = "新增代理";
+      el("inpProxyId").value = "";
+      el("inpName").value = "";
+      el("inpServer").value = "domestic";
+      el("inpType").value = "tcp";
+      el("inpLocalPort").value = "";
+      el("inpRemotePort").value = "";
+      el("inpEnabled").checked = true;
+    }
+
+    async function loadAllData() {
+      const [common, proxiesRes, status, overseasStatus, portPool] = await Promise.all([
+        api("GET", "/api/common"),
+        api("GET", "/api/proxies"),
+        api("GET", "/api/frpc/status"),
+        api("GET", "/api/frpc-overseas/status"),
+        api("GET", "/api/port-pool"),
+      ]);
+      state.common = common;
+      state.proxies = proxiesRes.proxies || [];
+      state.status = status;
+      state.overseasStatus = overseasStatus;
+      state.portPool = portPool;
+      updateLoginSnapshot();
+      updateStatusCard();
+      updateMetrics();
+      renderProxyList();
+    }
+
+    async function refresh() {
+      try {
+        await loadAllData();
+      } catch (error) {
+        showToast("数据刷新失败", error?.message || "未知错误", "error");
+      }
+    }
+
+    el("btnThemeLogin").onclick = toggleTheme;
+    el("btnThemeApp").onclick = toggleTheme;
+
+    el("loginForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const username = el("loginUser").value.trim();
+      const password = el("loginPwd").value;
+      el("loginErr").textContent = "";
+      if (!username || !password) {
+        el("loginErr").textContent = "请输入账号和密码";
+        return;
+      }
+      const button = el("btnLogin");
+      button.disabled = true;
+      button.textContent = "登录中...";
+      try {
+        const response = await fetch(`${API}/api/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          el("loginErr").textContent = data?.error || response.statusText;
+          return;
+        }
+        setToken(data.token);
+        showToast("登录成功", "已进入控制台", "success");
+        showApp();
+      } catch (error) {
+        el("loginErr").textContent = error?.message || "登录失败";
+      } finally {
+        button.disabled = false;
+        button.textContent = "进入控制台";
+      }
+    });
+
+    el("btnPrefill").onclick = () => {
+      el("loginUser").value = "";
+      el("loginPwd").value = "";
+      el("loginErr").textContent = "";
+      el("loginUser").focus();
+    };
+
+    el("btnRefresh").onclick = setBusy(el("btnRefresh"), "刷新中...", async () => {
+      await refresh();
+      showToast("已刷新", "数据已更新", "success");
+    });
+
+    el("btnStartStop").onclick = setBusy(el("btnStartStop"), "处理中...", async () => {
+      if (state.status.running) {
+        await api("POST", "/api/frpc/stop");
+        showToast("已停止", "frpc 进程已结束", "success");
+      } else {
+        await api("POST", "/api/frpc/start");
+        showToast("已启动", "frpc 配置已生成并启动", "success");
+      }
+      await refresh();
+    });
+
+    el("btnRestart").onclick = setBusy(el("btnRestart"), "重启中...", async () => {
+      await api("POST", "/api/frpc/stop");
+      await new Promise((resolve) => window.setTimeout(resolve, 800));
+      await api("POST", "/api/frpc/start");
+      showToast("已重启", "frpc 已重新加载配置", "success");
+      await refresh();
+    });
+
+    el("btnOverseasStartStop").onclick = setBusy(el("btnOverseasStartStop"), "处理中...", async () => {
+      if (state.overseasStatus.running) {
+        await api("POST", "/api/frpc-overseas/stop");
+        showToast("已停止", "国外 frpc 进程已结束", "success");
+      } else {
+        await api("POST", "/api/frpc-overseas/start");
+        showToast("已启动", "国外 frpc 已启动", "success");
+      }
+      await refresh();
+    });
+
+    el("btnOverseasRestart").onclick = setBusy(el("btnOverseasRestart"), "重启中...", async () => {
+      await api("POST", "/api/frpc-overseas/stop");
+      await new Promise((resolve) => window.setTimeout(resolve, 800));
+      await api("POST", "/api/frpc-overseas/start");
+      showToast("已重启", "国外 frpc 已重新启动", "success");
+      await refresh();
+    });
+
+    el("btnLogout").onclick = async () => {
+      const token = getToken();
+      if (token) {
+        await fetch(`${API}/api/auth/logout`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => {});
+      }
+      setToken(null);
+      showLogin();
+    };
+
+    function switchConfigTab(tab) {
+      state.activeConfigTab = tab;
+      const isDomestic = tab === "domestic";
+      el("panelDomestic").style.display = isDomestic ? "" : "none";
+      el("panelOverseas").style.display = isDomestic ? "none" : "";
+      el("tabDomestic").style.background = isDomestic ? "var(--accent-bg)" : "transparent";
+      el("tabDomestic").style.color = isDomestic ? "var(--accent)" : "var(--text-2)";
+      el("tabDomestic").querySelector("span").style.display = isDomestic ? "" : "none";
+      el("tabOverseas").style.background = isDomestic ? "transparent" : "var(--accent-bg)";
+      el("tabOverseas").style.color = isDomestic ? "var(--text-2)" : "var(--accent)";
+      const overseasIndicator = el("tabOverseas").querySelector("span");
+      if (!overseasIndicator) {
+        const s = document.createElement("span");
+        s.style.cssText = "position:absolute; bottom:-2px; left:0; right:0; height:2px; background:var(--accent);";
+        el("tabOverseas").style.position = "relative";
+        el("tabOverseas").appendChild(s);
+        s.style.display = isDomestic ? "none" : "";
+      } else {
+        overseasIndicator.style.display = isDomestic ? "none" : "";
+      }
+    }
+
+    el("tabDomestic").onclick = () => switchConfigTab("domestic");
+    el("tabOverseas").onclick = () => switchConfigTab("overseas");
+
+    el("btnSysConfig").onclick = async () => {
+      try {
+        const [common, overseasCommon] = await Promise.all([
+          api("GET", "/api/common"),
+          api("GET", "/api/overseas-common"),
+        ]);
+        el("inpServerAddr").value = common.server_addr || "";
+        el("inpServerPort").value = String(common.server_port || "");
+        el("inpAuthType").value = common.auth_type || "token";
+        el("inpToken").value = common.token || "";
+        el("inpOverseasAddr").value = overseasCommon.server_addr || "";
+        el("inpOverseasPort").value = String(overseasCommon.server_port || "");
+        el("inpOverseasAuthType").value = overseasCommon.auth_type || "token";
+        el("inpOverseasToken").value = overseasCommon.token || "";
+        switchConfigTab("domestic");
+        openModal("modalCommon");
+      } catch (error) {
+        showToast("打开失败", error?.message || "无法读取配置", "error");
+      }
+    };
+
+    el("btnCommonCancel").onclick = () => closeModal("modalCommon");
+    el("btnModalCancel").onclick = () => closeModal("modalProxy");
+    el("btnAddProxy").onclick = () => {
+      resetProxyForm();
+      openModal("modalProxy");
+    };
+
+    el("btnCommonSave").onclick = setBusy(el("btnCommonSave"), "保存中...", async () => {
+      await Promise.all([
+        api("PUT", "/api/common", {
+          server_addr: el("inpServerAddr").value.trim(),
+          server_port: Number.parseInt(el("inpServerPort").value, 10) || 7000,
+          auth_type: el("inpAuthType").value,
+          token: el("inpToken").value.trim(),
+        }),
+        api("PUT", "/api/overseas-common", {
+          server_addr: el("inpOverseasAddr").value.trim(),
+          server_port: Number.parseInt(el("inpOverseasPort").value, 10) || 7000,
+          auth_type: el("inpOverseasAuthType").value,
+          token: el("inpOverseasToken").value.trim(),
+        }),
+      ]);
+      closeModal("modalCommon");
+      showToast("配置已保存", "国内和国外配置已同步更新", "success");
+      await refresh();
+    });
+
+    el("btnModalSave").onclick = setBusy(el("btnModalSave"), "保存中...", async () => {
+      const id = el("inpProxyId").value.trim();
+      const name = el("inpName").value.trim();
+      const localPort = Number.parseInt(el("inpLocalPort").value, 10);
+      const remotePort = el("inpRemotePort").value.trim() ? Number.parseInt(el("inpRemotePort").value, 10) : null;
+      if (!name || !localPort) {
+        showToast("表单未完成", "名称和本地端口为必填项", "error");
+        return;
+      }
+      const payload = {
+        name,
+        type: el("inpType").value,
+        local_port: localPort,
+        remote_port: remotePort,
+        enabled: el("inpEnabled").checked,
+        server: el("inpServer").value,
+      };
+      try {
+        if (id) {
+          await api("PATCH", `/api/proxies/${id}`, payload);
+          showToast("已更新", "代理规则已修改", "success");
+        } else {
+          await api("POST", "/api/proxies", payload);
+          showToast("已新增", "新的代理规则已创建", "success");
+        }
+        closeModal("modalProxy");
+        await refresh();
+      } catch (error) {
+        showToast("操作失败", error?.message || "保存代理失败", "error");
+      }
+    });
+
+    document.addEventListener("click", async (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      try {
+        const copyButton = target.closest("[data-copy]");
+        if (copyButton) {
+          const text = copyButton.getAttribute("data-copy") || "";
+          await navigator.clipboard.writeText(text);
+          showToast("复制成功", text, "success");
+          return;
+        }
+
+        const toggleButton = target.closest("[data-toggle-id]");
+        if (toggleButton) {
+          const id = toggleButton.getAttribute("data-toggle-id");
+          const enabled = toggleButton.getAttribute("data-enabled") === "true";
+          await api("POST", `/api/proxies/${id}/${enabled ? "disable" : "enable"}`);
+          await refresh();
+          return;
+        }
+
+        const editButton = target.closest("[data-edit-id]");
+        if (editButton) {
+          const proxy = state.proxies.find((item) => item.id === editButton.getAttribute("data-edit-id"));
+          if (!proxy) return;
+          el("modalProxyTitle").textContent = "编辑代理";
+          el("inpProxyId").value = proxy.id;
+          el("inpName").value = proxy.name;
+          el("inpServer").value = proxy.server || "domestic";
+          el("inpType").value = proxy.type || "tcp";
+          el("inpLocalPort").value = String(proxy.local_port || "");
+          el("inpRemotePort").value = proxy.remote_port == null ? "" : String(proxy.remote_port);
+          el("inpEnabled").checked = Boolean(proxy.enabled);
+          openModal("modalProxy");
+          return;
+        }
+
+        const deleteButton = target.closest("[data-del-id]");
+        if (deleteButton) {
+          const id = deleteButton.getAttribute("data-del-id");
+          if (!window.confirm("确定删除这条代理规则吗？")) return;
+          await api("DELETE", `/api/proxies/${id}`);
+          await refresh();
+        }
+      } catch (error) {
+        showToast("操作失败", error?.message || "请求未完成", "error");
+      }
+    });
+
+    ["modalProxy", "modalCommon"].forEach((modalId) => {
+      el(modalId).addEventListener("click", (event) => {
+        if (event.target === el(modalId)) closeModal(modalId);
+      });
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeModal("modalProxy");
+        closeModal("modalCommon");
+      }
+    });
+
+    async function init() {
+      renderThemeIcons();
+      try {
+        const [portPool, proxyData] = await Promise.all([
+          fetch(`${API}/api/port-pool`, { headers: { "Content-Type": "application/json" } }).then(async (res) => res.ok ? res.json() : { ranges: [], allocated: [] }),
+          fetch(`${API}/api/proxies`, { headers: { "Content-Type": "application/json" } }).then(async (res) => res.ok ? res.json() : { proxies: [] }),
+        ]);
+        state.portPool = portPool;
+        state.proxies = proxyData.proxies || [];
+        updateLoginSnapshot();
+      } catch {
+        updateLoginSnapshot();
+      }
+
+      const token = getToken();
+      if (!token) {
+        showLogin();
+        return;
+      }
+      try {
+        await api("GET", "/api/auth/check");
+        showApp();
+      } catch {
+        showLogin();
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

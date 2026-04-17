@@ -1,0 +1,15 @@
+node_modules/
+dist/
+data/
+docs/
+Record/
+.clawtmp
+.env
+*.log
+.DS_Store
+.aity
+frpc.exe
+frp/frpc.exe
+frp/frpc
+frp/systemd/
+task_result.json
